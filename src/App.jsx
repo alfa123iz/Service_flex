@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
-import { AuthProvider } from './context/AuthContext'
-import { BookingProvider } from './context/BookingContext'
+import { useAuth } from './context/AuthContext'
 import HomePage        from './pages/HomePage'
 import CleanerPage     from './pages/CleanerPage'
 import AcRepairPage    from './pages/AcRepairPage'
@@ -17,6 +16,7 @@ import ServicesPage    from './pages/ServicesPage'
 import AboutPage       from './pages/AboutPage'
 import BookingPage     from './pages/BookingPage'
 import LoginPage       from './pages/LoginPage'
+import UserDashboardPage from './pages/UserDashboardPage'
 
 const navLinks = [
   { label: 'Home',     path: '#/' },
@@ -26,8 +26,9 @@ const navLinks = [
 ]
 
 const getCurrentPath = () => {
-  const hash = window.location.hash.replace('#', '')
-  return hash || '/'
+  const raw = window.location.hash.replace('#', '') || '/'
+  const path = raw.split('?')[0]
+  return path || '/'
 }
 
 const ROUTES = {
@@ -46,6 +47,7 @@ const ROUTES = {
   '/about':         AboutPage,
   '/booking':       BookingPage,
   '/login':         LoginPage,
+  '/dashboard':     UserDashboardPage,
 }
 
 function App() {
@@ -60,57 +62,72 @@ function App() {
 
   const CurrentPage = useMemo(() => ROUTES[path] || HomePage, [path])
 
+  const { user, logout, isAuthenticated } = useAuth()
+  const isAdmin = user?.role === 'admin'
+
   return (
-    <AuthProvider>
-      <BookingProvider>
-        <div className="app-root">
+    <div className="app-root">
 
-          <header className="site-header">
-            <div className="header-inner">
-              <a href="#/" className="brand">
-                <span className="brand-mark">SF</span>
-                <div>
-                  <strong>ServiceFlex</strong>
-                  <small>Home Services Marketplace</small>
-                </div>
-              </a>
-
-              <nav className="desktop-nav" aria-label="Main navigation">
-                {navLinks.map((link) => (
-                  <a key={link.path} href={link.path}
-                    className={path === link.path.replace('#', '') ? 'active' : ''}>
-                    {link.label}
-                  </a>
-                ))}
-              </nav>
-
-              <div className="header-actions">
-                <a className="btn btn-secondary" href="#/login">Login</a>
-                <a className="btn btn-primary"   href="#/booking">Book Now</a>
-                <button className="hamburger" onClick={() => setMenu(!menuOpen)} aria-label="Menu">
-                  {menuOpen ? '✕' : '☰'}
-                </button>
-              </div>
+      <header className="site-header">
+        <div className="header-inner">
+          <a href="#/" className="brand">
+            <span className="brand-mark">SF</span>
+            <div>
+              <strong>ServiceFlex</strong>
+              <small>Home Services Marketplace</small>
             </div>
+          </a>
 
-            {menuOpen && (
-              <nav className="mobile-nav">
-                {navLinks.map((link) => (
-                  <a key={link.path} href={link.path}
-                    className={path === link.path.replace('#', '') ? 'active' : ''}>
-                    {link.label}
-                  </a>
-                ))}
-                <a href="#/login" className="btn btn-secondary" style={{ marginTop: '0.5rem' }}>Login</a>
-              </nav>
+          <nav className="desktop-nav" aria-label="Main navigation">
+            {navLinks.map((link) => (
+              <a key={link.path} href={link.path}
+                className={path === link.path.replace('#', '') ? 'active' : ''}>
+                {link.label}
+              </a>
+            ))}
+            {isAuthenticated && (
+              <a href="#/dashboard" className={path === '/dashboard' ? 'active' : ''}>
+                Dashboard
+              </a>
             )}
-          </header>
+          </nav>
 
-          <main className="main-content">
-            <CurrentPage />
-          </main>
+          <div className="header-actions">
+            {!isAuthenticated ? (
+              <a className="btn btn-secondary" href="#/login">Login</a>
+            ) : (
+              <button className="btn btn-secondary" onClick={async () => { await logout(); window.location.hash = '#/' }}>Logout</button>
+            )}
+            <a className="btn btn-primary"   href="#/booking">Book Now</a>
+            <button className="hamburger" onClick={() => setMenu(!menuOpen)} aria-label="Menu">
+              {menuOpen ? '✕' : '☰'}
+            </button>
+          </div>
+        </div>
 
-          <footer className="site-footer">
+        {menuOpen && (
+          <nav className="mobile-nav">
+            {navLinks.map((link) => (
+              <a key={link.path} href={link.path}
+                className={path === link.path.replace('#', '') ? 'active' : ''}>
+                {link.label}
+              </a>
+            ))}
+            {isAuthenticated && (
+              <a href="#/dashboard" className={path === '/dashboard' ? 'active' : ''}>
+                Dashboard
+              </a>
+            )}
+            <a href="#/login" className="btn btn-secondary" style={{ marginTop: '0.5rem' }}>Login</a>
+          </nav>
+        )}
+      </header>
+
+      <main className="main-content">
+        <CurrentPage />
+      </main>
+
+      <footer className="site-footer">
             <div className="footer-inner">
               <div className="footer-brand">
                 <div className="brand" style={{ marginBottom: '0.8rem' }}>
@@ -149,14 +166,14 @@ function App() {
               <div>
                 <h4>Contact & Support</h4>
                 <p>📧 help@serviceflex.demo</p>
-                <p>📞 +91 90000 12345</p>
-                <p>🕗 8:00 AM – 10:00 PM</p>
-                <p style={{ marginTop: '0.8rem' }}>📍 Mumbai · Delhi · Bangalore · Pune</p>
+                <p>📞  8115826863,8922953559</p>
+                <p>🕗 9:00 AM – 10:00 PM</p>
+                <p style={{ marginTop: '0.8rem' }}>📍 Kanpur · Delhi · Lucknow · Pune</p>
                 <a href="#/about" style={{ marginTop: '0.5rem', display: 'block' }}>About Us</a>
               </div>
             </div>
             <div className="footer-bottom">
-              <p>© 2024 ServiceFlex. Final year project. All rights reserved.</p>
+              <p>© 2026 ServiceFlex. Final year project. All rights reserved.</p>
               <div>
                 <a href="#">Privacy Policy</a>
                 <a href="#">Terms of Service</a>
@@ -165,9 +182,7 @@ function App() {
             </div>
           </footer>
 
-        </div>
-      </BookingProvider>
-    </AuthProvider>
+    </div>
   )
 }
 

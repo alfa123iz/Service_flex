@@ -8,7 +8,7 @@
 
 export const API_CONFIG = {
   MOCK_MODE: false,
-  BASE_URL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  BASE_URL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api',
   MOCK_DELAY: 800,
 }
 

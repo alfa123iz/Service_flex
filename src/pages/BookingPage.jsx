@@ -1,42 +1,75 @@
-import { useState, useContext } from 'react'
+import { useEffect, useState, useContext } from 'react'
 import { BookingContext } from '../context/BookingContext'
 import { AuthContext } from '../context/AuthContext'
+import { serviceService } from '../services/serviceService'
 
 function BookingPage() {
-  const { createBooking, loading, error: bookingError } = useContext(BookingContext)
+  const { createBooking, getAvailableSlots, loading, error: bookingError } = useContext(BookingContext)
   const { isAuthenticated, user } = useContext(AuthContext)
-  
+
+  const [services, setServices] = useState([])
   const [formData, setFormData] = useState({
     name: user?.name || '',
     phone: user?.phone || '',
-    serviceType: '',
+    serviceId: '',
     date: '',
     timeSlot: '',
     address: '',
   })
+  const [availableSlots, setAvailableSlots] = useState([])
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
-  const [availableSlots, setAvailableSlots] = useState([])
 
-  const handleChange = (e) => {
+  useEffect(() => {
+    async function loadServices() {
+      try {
+        const data = await serviceService.getServices()
+        setServices(data.services || [])
+      } catch (err) {
+        console.error('Failed to load services', err)
+      }
+    }
+    loadServices()
+    // if URL has serviceId query in hash, preselect it
+    try {
+      const raw = window.location.hash.replace('#', '') || ''
+      const query = raw.split('?')[1] || ''
+      const params = new URLSearchParams(query)
+      const sid = params.get('serviceId')
+      if (sid) {
+        setFormData((prev) => ({ ...prev, serviceId: String(sid) }))
+      }
+    } catch (e) {
+      // ignore
+    }
+  }, [])
+
+  const handleChange = async (e) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
     setError('')
+
+    if (name === 'serviceId' && value && formData.date) {
+      await loadAvailableSlots(value, formData.date)
+    }
   }
 
   const handleDateChange = async (e) => {
     const date = e.target.value
     setFormData((prev) => ({ ...prev, date }))
+    setAvailableSlots([])
+    if (formData.serviceId && date) {
+      await loadAvailableSlots(formData.serviceId, date)
+    }
+  }
 
-    // Simulate fetching available slots
-    if (date) {
-      setAvailableSlots([
-        '08:00 AM - 10:00 AM',
-        '10:00 AM - 12:00 PM',
-        '02:00 PM - 04:00 PM',
-        '04:00 PM - 06:00 PM',
-        '06:00 PM - 08:00 PM',
-      ])
+  const loadAvailableSlots = async (serviceId, date) => {
+    try {
+      const slots = await getAvailableSlots(date, serviceId)
+      setAvailableSlots(slots || [])
+    } catch (err) {
+      setError(err.message || 'Unable to load available slots')
+      setAvailableSlots([])
     }
   }
 
@@ -45,33 +78,31 @@ function BookingPage() {
     setError('')
     setSuccessMessage('')
 
-    // Validation
-    if (!formData.serviceType || !formData.date || !formData.address) {
+    if (!formData.serviceId || !formData.date || !formData.address) {
       setError('Please fill in all required fields')
       return
     }
 
     try {
-      const booking = await createBooking(formData, user?.id || 'guest-user')
+      const booking = await createBooking(formData)
       setSuccessMessage(
-        `Booking confirmed! Your booking ID: ${booking.id}. Technician: ${booking.technician.name}`
+        `Booking confirmed! Your booking ID: ${booking.id}. Technician: ${booking.technician_name || 'assigned soon'}`
       )
-      
-      // Reset form
       setFormData({
         name: user?.name || '',
         phone: user?.phone || '',
-        serviceType: '',
+        serviceId: '',
         date: '',
         timeSlot: '',
         address: '',
       })
+      setAvailableSlots([])
 
       setTimeout(() => {
         if (isAuthenticated) {
-          window.location.hash = '#/my-bookings'
+          window.location.hash = '#/booking'
         }
-      }, 2500)
+      }, 1500)
     } catch (err) {
       setError(err.message || 'Booking failed. Please try again.')
     }
@@ -83,8 +114,7 @@ function BookingPage() {
         <p className="badge">Booking</p>
         <h1>Book a professional service in minutes</h1>
         <p>
-          Select your preferred service category, choose a convenient date and time
-          slot, and confirm your booking with our verified technicians.
+          Select your preferred service, choose a date and slot, and confirm your booking.
         </p>
       </section>
 
@@ -123,18 +153,18 @@ function BookingPage() {
           <label>
             Select Service *
             <select
-              name="serviceType"
-              value={formData.serviceType}
+              name="serviceId"
+              value={formData.serviceId}
               onChange={handleChange}
               required
               disabled={loading}
             >
-              <option value="">Choose a category</option>
-              <option value="Home Cleaning">Home Cleaning</option>
-              <option value="AC Repair">AC Repair & Service</option>
-              <option value="Plumbing">Plumbing</option>
-              <option value="Carpentry">Carpentry</option>
-              <option value="Salon At Home">Salon At Home</option>
+              <option value="">Choose a service</option>
+              {services.map((service) => (
+                <option key={service.id} value={service.id}>
+                  {service.name} — ₹{service.price}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -184,17 +214,12 @@ function BookingPage() {
 
           <div className="booking-note">
             <p>
-              <strong>Note:</strong> Our technician will arrive within the selected
-              time slot. You'll receive a confirmation SMS and in-app notification
-              with technician details.
+              <strong>Note:</strong> Your preferred slot will be fetched from the backend.
+              You will receive technician details once your booking is confirmed.
             </p>
           </div>
 
-          <button
-            className="btn btn-primary"
-            type="submit"
-            disabled={loading}
-          >
+          <button className="btn btn-primary" type="submit" disabled={loading}>
             {loading ? 'Confirming Booking...' : 'Confirm Booking'}
           </button>
         </form>
@@ -203,8 +228,7 @@ function BookingPage() {
       {!isAuthenticated && (
         <section className="card">
           <p className="info-badge">
-            💡 <strong>Tip:</strong> <a href="#/login">Login</a> to save bookings and
-            access your booking history.
+            💡 <strong>Tip:</strong> <a href="#/login">Login</a> to save bookings and access your booking history.
           </p>
         </section>
       )}

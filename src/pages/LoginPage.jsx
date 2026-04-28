@@ -2,12 +2,15 @@ import { useState, useContext } from 'react'
 import { AuthContext } from '../context/AuthContext'
 
 function LoginPage() {
-  const { login, loading, error: authError, isAuthenticated } = useContext(AuthContext)
-  const [email, setEmail] = useState('demo@serviceflex.com')
-  const [password, setPassword] = useState('demo@123')
+  const { login, signup, loading, error: authError, isAuthenticated, logout } = useContext(AuthContext)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [role, setRole] = useState('user')
   const [useOtp, setUseOtp] = useState(false)
   const [phone, setPhone] = useState('')
   const [otp, setOtp] = useState('')
+  const [isSignup, setIsSignup] = useState(false)
+  const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
 
@@ -20,8 +23,25 @@ function LoginPage() {
       await login(email, password)
       setSuccessMessage('Login successful! Redirecting...')
       setTimeout(() => {
-        window.location.hash = '#/'
-      }, 1500)
+        window.location.hash = '#/dashboard'
+      }, 800)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const handleSignup = async (e) => {
+    e.preventDefault()
+    setError('')
+    setSuccessMessage('')
+    if (!name || !email || !password) {
+      setError('Please provide name, email and password')
+      return
+    }
+    try {
+      await signup(email, password, name, phone)
+      setSuccessMessage('Account created! Redirecting...')
+      setTimeout(() => { window.location.hash = '#/dashboard' }, 800)
     } catch (err) {
       setError(err.message)
     }
@@ -40,9 +60,12 @@ function LoginPage() {
           <p className="badge">Already Logged In</p>
           <h1>You are authenticated</h1>
           <p>Ready to book services? Let's get started.</p>
-          <a href="#/booking" className="btn btn-primary">
-            Create Booking
-          </a>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <a href="#/booking" className="btn btn-primary">Create Booking</a>
+            <button className="btn btn-secondary" onClick={async () => { await logout(); window.location.hash = '#/login' }}>
+              Logout
+            </button>
+          </div>
         </section>
       </div>
     )
@@ -59,19 +82,46 @@ function LoginPage() {
             previous service requests.
           </p>
           <div className="demo-creds">
-            <strong>Demo Credentials:</strong>
-            <p>Email: demo@serviceflex.com</p>
-            <p>Password: demo@123</p>
+            <strong>Demo Credentials (optional)</strong>
+            <p>Choose role and click <em>Fill Demo</em> to autofill example credentials.</p>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <label style={{ marginRight: '0.5rem' }}>Role:
+                <select value={role} onChange={(e) => setRole(e.target.value)} style={{ marginLeft: '0.4rem' }}>
+                  <option value="user">User</option>
+                  <option value="technician">Technician</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </label>
+              <button type="button" className="btn ghost" onClick={() => {
+                if (role === 'admin') { setEmail('admin@serviceflex.com'); setPassword('admin@123') }
+                else if (role === 'technician') { setEmail('tech@serviceflex.com'); setPassword('tech@123') }
+                else { setEmail('demo@serviceflex.com'); setPassword('demo@123') }
+              }}>Fill Demo</button>
+            </div>
           </div>
         </div>
 
         <div className="auth-forms">
           {/* Email/Password Form */}
           {!useOtp && (
-            <form className="auth-form" onSubmit={handleEmailLogin}>
+            <form className="auth-form" onSubmit={isSignup ? handleSignup : handleEmailLogin}>
               {error && <div className="error-message">{error}</div>}
               {successMessage && (
                 <div className="success-message">{successMessage}</div>
+              )}
+
+              {isSignup && (
+                <label>
+                  Full Name
+                  <input
+                    type="text"
+                    placeholder="Your full name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    disabled={loading}
+                  />
+                </label>
               )}
 
               <label>
@@ -98,22 +148,42 @@ function LoginPage() {
                 />
               </label>
 
+              {isSignup && (
+                <label>
+                  Phone
+                  <input
+                    type="tel"
+                    placeholder="90000 12345"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    disabled={loading}
+                  />
+                </label>
+              )}
+
               <button type="submit" className="btn btn-primary" disabled={loading}>
-                {loading ? 'Logging in...' : 'Login'}
+                {loading ? 'Processing...' : isSignup ? 'Create Account' : 'Login'}
               </button>
 
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setUseOtp(true)}
-                disabled={loading}
-              >
-                Login with OTP instead
-              </button>
+              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.6rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setUseOtp(true)}
+                  disabled={loading}
+                >
+                  Login with OTP instead
+                </button>
 
-              <p className="helper-text">
-                New user? <a href="#/booking">Create your first booking</a>
-              </p>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => setIsSignup(!isSignup)}
+                  disabled={loading}
+                >
+                  {isSignup ? 'Back to login' : 'Create account'}
+                </button>
+              </div>
             </form>
           )}
 

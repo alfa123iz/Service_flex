@@ -102,11 +102,11 @@ export function BookingProvider({ children }) {
     [currentBooking]
   )
 
-  const getAvailableSlots = useCallback(async (date, serviceType) => {
+  const getAvailableSlots = useCallback(async (date, serviceId) => {
     setLoading(true)
     setError(null)
     try {
-      const slots = await bookingService.getAvailableSlots(date, serviceType)
+      const slots = await bookingService.getAvailableSlots(date, serviceId)
       return slots
     } catch (err) {
       setError(err.message)
